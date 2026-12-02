@@ -1,0 +1,148 @@
+{
+  "name": "Omnichannel Social AI Qualifier & Regional Branch Router",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "social-lead-inbound",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "node-webhook-in",
+      "name": "1. Inbound Webhook (IG / TikTok / WA)",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [240, 300],
+      "webhookId": "social-lead-inbound"
+    },
+    {
+      "parameters": {
+        "jsCode": "const raw = $input.first().json.body || $input.first().json;\n\nconst channel = String(raw.channel || 'whatsapp').toLowerCase();\nconst eventType = String(raw.event_type || (channel === 'whatsapp' ? 'WA' : 'COMMENT')).toUpperCase();\nconst username = String(raw.username || raw.name || 'Prospect').trim();\nconst phoneRaw = String(raw.phone || '').trim();\nconst postContext = String(raw.post_caption || raw.post_title || '-').trim();\nconst message = String(raw.message || raw.text || '').trim();\n\n// Privacy-by-Design: mask phone numbers before sending to external LLM\nlet phoneMasked = '-';\nif (phoneRaw) {\n  const digits = phoneRaw.replace(/\\D/g, '');\n  if (digits.length >= 8) {\n    const norm = digits.startsWith('628') ? '0' + digits.slice(2) : digits;\n    phoneMasked = `${norm.slice(0, 4)}-****-${norm.slice(-4)}`;\n  } else {\n    phoneMasked = phoneRaw;\n  }\n}\n\nconst query = [\n  `Channel: ${channel} | Event: ${eventType}`,\n  `User: ${username} | Masked Phone: ${phoneMasked}`,\n  `Post Context: ${postContext}`,\n  `Message: ${message}`\n].join('\\n');\n\nreturn [{\n  json: {\n    channel,\n    event_type: eventType,\n    username,\n    phone_masked: phoneMasked,\n    post_context: postContext,\n    message,\n    ai_query: query,\n    received_at_utc8: new Date().toLocaleString('en-GB', { timeZone: 'Asia/Makassar' })\n  }\n}];"
+      },
+      "id": "node-normalize",
+      "name": "2. Normalize & Mask PII",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [480, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ ($env.AI_API_BASE_URL || 'https://api.example.com/v1') + '/chat/completions' }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "name": "X-API-KEY",
+              "value": "={{ $env.AI_API_KEY || 'REPLACE_WITH_YOUR_API_KEY' }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ agent_nickname: $env.SOCIAL_AGENT_ID || 'social_qualifier', query: $json.ai_query, labels: { client: 'dealership-group', feature: 'social-qualifier', env: 'pilot' } }) }}",
+        "options": {
+          "timeout": 90000
+        }
+      },
+      "id": "node-ai-qualifier",
+      "name": "3. AI Social Qualifier (REST API)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [740, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "const inbound = $('2. Normalize & Mask PII').first().json;\nconst aiResp = $input.first().json;\nconst content = String(aiResp.content || '');\n\nlet parsed = null;\nconst fenceMatch = content.match(/```json\\s*([\\s\\S]*?)```/i);\nif (fenceMatch) {\n  try { parsed = JSON.parse(fenceMatch[1].trim()); } catch (e) {}\n}\nif (!parsed) {\n  const firstBrace = content.indexOf('{');\n  const lastBrace = content.lastIndexOf('}');\n  if (firstBrace !== -1 && lastBrace > firstBrace) {\n    try { parsed = JSON.parse(content.slice(firstBrace, lastBrace + 1)); } catch (e) {}\n  }\n}\n\nif (!parsed) {\n  parsed = {\n    intent: 'BUYER_INTENT',\n    channel: inbound.channel,\n    event_type: inbound.event_type,\n    should_reply_public: false,\n    should_send_dm: false,\n    handoff_to_sales: false,\n    public_reply: null,\n    private_reply: content,\n    extracted_lead: {\n      product_model: null,\n      region: null,\n      routed_branch: 'Central Desk (Manual Review)',\n      payment_plan: 'Unclear',\n      buyer_tier: 'WARM',\n      buyer_barrier: 'N/A',\n      missing_info: []\n    },\n    sales_alert_summary: null\n  };\n}\n\n// Regional routing map (anonymized branch queues)\nconst branchRouting = {\n  'south denpasar': 'BRANCH_DPS_SOUTH',\n  'north denpasar': 'BRANCH_DPS_NORTH',\n  'gianyar': 'BRANCH_GIANYAR',\n  'ubud': 'BRANCH_UBUD',\n  'badung': 'BRANCH_BADUNG',\n  'tabanan': 'BRANCH_TABANAN',\n  'klungkung': 'BRANCH_KLUNGKUNG',\n  'bangli': 'BRANCH_BANGLI',\n  'buleleng': 'BRANCH_NORTH_BALI',\n  'karangasem': 'BRANCH_EAST_BALI'\n};\n\nconst lead = parsed.extracted_lead || {};\nconst routedBranch = lead.routed_branch || 'Central Desk';\nconst areaKey = String(lead.region || routedBranch).toLowerCase();\nlet branchQueue = 'BRANCH_CENTRAL';\nfor (const [k, q] of Object.entries(branchRouting)) {\n  if (areaKey.includes(k)) {\n    branchQueue = q;\n    break;\n  }\n}\n\nconst isBuyer = parsed.intent === 'BUYER_INTENT';\nconst tier = lead.buyer_tier || 'COLD';\nconst barrier = lead.buyer_barrier || 'N/A';\n\nconst salesNotification = isBuyer ? [\n  `[${tier} SOCIAL LEAD — ${inbound.channel.toUpperCase()}]`,\n  `Target Branch: ${routedBranch} (${branchQueue})`,\n  `Prospect: ${inbound.username} (${inbound.phone_masked})`,\n  `Model: ${lead.product_model || '-'} | Region: ${lead.region || '-'}`,\n  `Plan: ${lead.payment_plan || '-'} | Barrier: ${barrier}`,\n  `Summary: ${parsed.sales_alert_summary || inbound.message}`,\n  `SLA: Respond within 15 minutes (Received: ${inbound.received_at_utc8} UTC+8)`\n].join('\\n') : null;\n\nreturn [{\n  json: {\n    received_at_utc8: inbound.received_at_utc8,\n    channel: inbound.channel,\n    event_type: inbound.event_type,\n    username: inbound.username,\n    phone_masked: inbound.phone_masked,\n    intent: parsed.intent,\n    is_buyer: isBuyer,\n    should_reply_public: Boolean(parsed.should_reply_public),\n    should_send_dm: Boolean(parsed.should_send_dm),\n    handoff_to_sales: Boolean(parsed.handoff_to_sales),\n    public_reply: parsed.public_reply || null,\n    private_reply: parsed.private_reply || null,\n    extracted_lead: lead,\n    routed_branch: routedBranch,\n    branch_queue: branchQueue,\n    sales_notification_text: salesNotification\n  }\n}];"
+      },
+      "id": "node-parse-route",
+      "name": "4. Parse AI JSON & Regional Router",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1000, 300]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": false,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "cond-is-buyer",
+              "leftValue": "={{ $json.is_buyer }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        }
+      },
+      "id": "node-if-buyer",
+      "name": "5. Filter: Buyer Intent?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [1260, 300]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ status: 'BUYER_QUALIFIED', intent: $json.intent, channel: $json.channel, routed_branch: $json.routed_branch, branch_queue: $json.branch_queue, buyer_tier: $json.extracted_lead.buyer_tier, buyer_barrier: $json.extracted_lead.buyer_barrier, should_reply_public: $json.should_reply_public, should_send_dm: $json.should_send_dm, handoff_to_sales: $json.handoff_to_sales, public_reply: $json.public_reply, private_reply: $json.private_reply, sales_notification_text: $json.sales_notification_text }) }}",
+        "options": {}
+      },
+      "id": "node-resp-buyer",
+      "name": "6A. Qualified Lead Output (CRM & Sales Alert)",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [1540, 200]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ status: 'IGNORED_NON_BUYER', intent: $json.intent, channel: $json.channel, should_send_dm: false, handoff_to_sales: false, public_reply: $json.public_reply, note: 'Casual engagement filtered out — prevents DM spam and protects verified brand account.' }) }}",
+        "options": {}
+      },
+      "id": "node-resp-nonbuyer",
+      "name": "6B. Ignore Non-Buyer (Anti-Spam Guardrail)",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [1540, 420]
+    }
+  ],
+  "connections": {
+    "1. Inbound Webhook (IG / TikTok / WA)": {
+      "main": [[{ "node": "2. Normalize & Mask PII", "type": "main", "index": 0 }]]
+    },
+    "2. Normalize & Mask PII": {
+      "main": [[{ "node": "3. AI Social Qualifier (REST API)", "type": "main", "index": 0 }]]
+    },
+    "3. AI Social Qualifier (REST API)": {
+      "main": [[{ "node": "4. Parse AI JSON & Regional Router", "type": "main", "index": 0 }]]
+    },
+    "4. Parse AI JSON & Regional Router": {
+      "main": [[{ "node": "5. Filter: Buyer Intent?", "type": "main", "index": 0 }]]
+    },
+    "5. Filter: Buyer Intent?": {
+      "main": [
+        [{ "node": "6A. Qualified Lead Output (CRM & Sales Alert)", "type": "main", "index": 0 }],
+        [{ "node": "6B. Ignore Non-Buyer (Anti-Spam Guardrail)", "type": "main", "index": 0 }]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Asia/Makassar"
+  },
+  "versionId": "portfolio-v1"
+}
