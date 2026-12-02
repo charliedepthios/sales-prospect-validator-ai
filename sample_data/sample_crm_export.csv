@@ -1,0 +1,16 @@
+ID,Date,Branch,SalesRep,ProspectName,WhatsAppNumber,Source,CRMStatus,FollowUps,Notes
+L001,2026-11-25,Central Branch,Rep A,Prospect One,0812-0000-0000,Offline Event,Interested & Qualified,1,interested in scooter
+L002,2026-11-25,Central Branch,Rep A,Prospect Two,085200011122,Offline Event,Interested & Qualified,1,interested in scooter
+L003,2026-11-25,Central Branch,Rep A,Prospect Three,085200011122,Offline Event,Interested & Qualified,1,interested in scooter
+L004,2026-11-25,Central Branch,Rep A,Prospect Four,085200011122,Offline Event,Interested & Qualified,1,interested in scooter
+L005,2026-11-25,Central Branch,Rep A,Test User,08111111111,Offline Event,Pending,1,
+L006,2026-11-25,South Branch,Rep B,Prospect Six,081900057742,Social Media,Interested & Qualified,2,TikTok inquiry for 125cc hybrid scooter ready for 4M DP 24-month credit buying this week
+L007,2026-11-25,South Branch,Rep B,Prospect Seven,081300029902,Social Media,Interested & Qualified,2,TikTok inquiry for 155cc flagship scooter ready for cash purchase this week if black unit is in stock
+L008,2026-11-25,South Branch,Rep B,Prospect Eight,081900013310,Walk In,Interested & Budget-Constrained,2,Very interested in 125cc retro scooter but only has 1.5M DP waiting for payday or low-DP promo
+L009,2026-11-25,South Branch,Rep B,Prospect Nine,-,Walk In,Interested & Qualified,1,Checked 155cc model in showroom comparing options customer declined to share phone number
+L010,2026-11-25,East Branch,Rep C,Prospect Ten,087800024491,Walk In,Interested & Budget-Constrained,2,Interested in sport scooter 155cc but monthly installment is too high requested 35-month tenor simulation
+L011,2026-11-25,East Branch,Rep C,Prospect Eleven,085700049012,Service Bay,Interested & Budget-Constrained,2,Servicing old commuter bike plans to trade in next month after harvest and family discussion
+L012,2026-11-25,East Branch,Rep C,Prospect Twelve,081200090114,Social Media,Interested & Qualified,3,Instagram DM routed to central WhatsApp asking for 155cc touring model 3M DP ready for survey tomorrow
+L013,2026-11-25,Central Branch,Rep D,Prospect Thirteen,08123456789,Offline Event,Interested & Budget-Constrained,1,just browsing
+L014,2026-11-25,Central Branch,Rep D,Prospect Fourteen,081900004411,Offline Event,Interested & Budget-Constrained,1,just browsing
+L015,2026-11-25,East Branch,Rep C,Prospect Fifteen,085300018829,Walk In,Not Interested,1,Only accompanying family member to browse accessories not buying a motorcycle
