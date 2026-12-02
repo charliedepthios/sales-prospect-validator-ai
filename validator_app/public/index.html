@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>3-Layer AI Sales Prospect Validator</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <main>
+    <header class="hero">
+      <div>
+        <div class="eyebrow">Hybrid Deterministic + LLM · Privacy-by-Design</div>
+        <h1>3-Layer Sales Prospect Validator</h1>
+        <p>Automated CRM export audit · Cross-day SHA-256 duplicate detection · Dual Risk vs. Buyer scoring</p>
+      </div>
+      <span id="healthBadge" class="pill">Checking server...</span>
+    </header>
+
+    <section class="panel">
+      <div class="panel-head">
+        <h2>1. Upload or Paste CRM Export (CSV / TSV)</h2>
+        <div class="btn-row">
+          <button id="btnSample" class="btn btn-sec" type="button">Load Sample CRM Data (15 Rows)</button>
+          <label class="btn btn-out">Choose CSV<input id="fileInput" type="file" accept=".csv,.tsv,.txt" hidden></label>
+        </div>
+      </div>
+      <textarea id="csvInput" rows="6" placeholder="Paste CSV or tab-separated spreadsheet rows here..."></textarea>
+      <div class="btn-row" style="margin-top:10px;justify-content:space-between">
+        <div class="btn-row">
+          <button id="btnRun" class="btn btn-pri" type="button">Run Layer 01 Audit (Instant)</button>
+          <button id="btnCommit" class="btn btn-sec" type="button">Commit Hashes to Cross-Day History</button>
+          <button id="btnClearHist" class="btn btn-ghost" type="button">Clear History (<span id="histCount">0</span>)</button>
+        </div>
+        <button id="btnExport" class="btn btn-out hidden" type="button">Export Audited CSV</button>
+      </div>
+    </section>
+
+    <section id="results" class="hidden">
+      <div class="kpi-grid">
+        <div class="kpi"><small>Total Records</small><strong id="kTotal">0</strong><em id="kValid">0 valid</em></div>
+        <div class="kpi"><small>Invalid Rate</small><strong id="kRisk">0%</strong><em id="kRiskSub">0 placeholder · 0 duplicate</em></div>
+        <div class="kpi"><small>Single Follow-Up</small><strong id="kFu">0%</strong><em id="kNotes">0 identical notes</em></div>
+        <div class="kpi"><small>High-Intent Leads</small><strong id="kHot">0 HOT</strong><em id="kBarriers">0 budget-constrained</em></div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-head">
+          <h3>Audited Prospects (PII Auto-Masked)</h3>
+          <button id="btnAi" class="btn btn-pri" type="button">Run Optional Layer 02 AI Review</button>
+        </div>
+        <div id="aiOut" class="ai-box hidden"></div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>ID</th><th>Prospect &amp; Notes</th><th>Rep / Branch</th><th>Masked Phone</th>
+                <th>Source / Status</th><th>FU</th><th>Audit Status</th><th>Risk</th><th>Buyer</th><th>Barrier</th><th>Indicators</th>
+              </tr>
+            </thead>
+            <tbody id="tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+  <script src="/app.js"></script>
+</body>
+</html>
